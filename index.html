@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FootAnalyzer — Comparateur IA</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  --bg: #06080d;
+  --s1: #0d1018;
+  --s2: #141820;
+  --s3: #1c2230;
+  --border: #222a38;
+  --border2: #2d3848;
+  --text: #e2e8f2;
+  --muted: #5a6780;
+  --dim: #8a9ab5;
+  --claude: #d4a843;
+  --claude-bg: rgba(212,168,67,0.06);
+  --claude-border: rgba(212,168,67,0.2);
+  --openai: #19c37d;
+  --openai-bg: rgba(25,195,125,0.06);
+  --openai-border: rgba(25,195,125,0.2);
+  --groq: #7c6bff;
+  --groq-bg: rgba(124,107,255,0.06);
+  --groq-border: rgba(124,107,255,0.2);
+  --green: #22c55e;
+  --red: #ef4444;
+  --yellow: #f59e0b;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+header {
+  position: sticky; top:0; z-index:100;
+  background: rgba(6,8,13,0.94);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wordmark {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--text);
+}
+.wordmark em {
+  font-style: normal;
+  background: linear-gradient(135deg, #d4a843, #19c37d, #7c6bff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.header-right { display:flex; align-items:center; gap:8px; }
+
+.dot-status {
+  display: flex; align-items: center; gap:5px;
+  font-size: 11px; font-family: 'JetBrains Mono', monospace;
+  color: var(--muted);
+  padding: 4px 10px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--s1);
+  cursor: pointer; transition: all 0.2s;
+}
+.dot-status:hover { border-color: var(--border2); color: var(--dim); }
+.dot-status .dot { width:6px; height:6px; border-radius:50%; background:var(--muted); transition:background 0.3s; }
+.dot-status.on .dot { background:var(--green); box-shadow:0 0 5px var(--green); }
+.dot-status.on { color: var(--dim); }
+
+main { max-width:1500px; margin:0 auto; padding:40px 32px; }
+
+.setup { max-width:600px; margin:0 auto 48px; text-align:center; }
+
+.setup-headline {
+  font-family: 'Syne', sans-serif; font-size:40px; font-weight:800;
+  line-height:1.1; letter-spacing:-1px; margin-bottom:12px;
+}
+.setup-headline span {
+  background: linear-gradient(135deg, #d4a843 0%, #19c37d 50%, #7c6bff 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.setup-sub { color:var(--muted); font-size:15px; line-height:1.6; margin-bottom:36px; }
+
+.dropzone {
+  position:relative; border:2px dashed var(--border2);
+  border-radius:20px; padding:52px 32px;
+  cursor:pointer; transition:all 0.35s; background:var(--s1); overflow:hidden;
+}
+.dropzone:hover, .dropzone.drag {
+  border-color: rgba(212,168,67,0.45);
+  background: rgba(212,168,67,0.02);
+  transform: translateY(-2px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+}
+.dropzone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.drop-icon { font-size:44px; margin-bottom:16px; display:block; }
+.drop-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; margin-bottom:8px; }
+.drop-sub { font-size:13px; color:var(--muted); }
+.drop-sub strong { color:var(--claude); }
+
+.pdf-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; justify-content:center; }
+.pdf-chip {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:7px 14px; background:var(--s2); border:1px solid var(--border2);
+  border-radius:8px; font-size:12px; font-family:'JetBrains Mono',monospace; color:var(--dim);
+  animation: chipIn 0.3s ease;
+}
+@keyframes chipIn { from{opacity:0;transform:scale(0.9)} to{opacity:1;transform:scale(1)} }
+.pdf-chip.done { border-color:rgba(34,197,94,0.3); color:var(--green); }
+.pdf-chip.loading-chip { border-color:var(--claude-border); color:var(--claude); }
+.pdf-chip .rm { background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; line-height:1; padding:0; transition:color 0.2s; }
+.pdf-chip .rm:hover { color:var(--red); }
+
+.launch-btn {
+  width:100%; margin-top:24px; padding:17px;
+  background: linear-gradient(135deg, #d4a843, #f0c040);
+  border:none; border-radius:12px; color:#0a0800;
+  font-family:'Syne',sans-serif; font-size:16px; font-weight:700; letter-spacing:1px;
+  cursor:pointer; transition:all 0.3s;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+.launch-btn:hover { transform:translateY(-2px); box-shadow:0 8px 32px rgba(212,168,67,0.35); }
+.launch-btn:active { transform:translateY(0); }
+.launch-btn:disabled { background:var(--s3); color:var(--muted); cursor:not-allowed; transform:none; box-shadow:none; }
+.launch-btn .spinner { width:16px; height:16px; border:2px solid rgba(0,0,0,0.2); border-top-color:#0a0800; border-radius:50%; animation:spin 0.7s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+.alert { margin-top:16px; padding:12px 16px; border-radius:8px; font-size:13px; display:none; }
+.alert.err { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.25); color:#fca5a5; display:block; }
+.alert.warn { background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.25); color:#fcd34d; display:block; }
+
+.access-panel {
+  margin-top:16px; padding:14px 16px; border-radius:12px;
+  background:rgba(124,107,255,.08); border:1px solid rgba(124,107,255,.2);
+}
+.access-panel[hidden] { display:none; }
+.access-label {
+  font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace; color:var(--groq); margin-bottom:8px;
+}
+.access-links { display:flex; flex-direction:column; gap:6px; }
+.access-links a {
+  color:var(--text); text-decoration:none; font-family:'JetBrains Mono',monospace;
+  font-size:12px; word-break:break-all;
+}
+.access-links a:hover { color:var(--groq); }
+
+.detected-match {
+  display:none; align-items:center; justify-content:center; gap:10px;
+  margin-top:16px; padding:12px 16px; border-radius:12px;
+  background:rgba(25,195,125,.06); border:1px solid rgba(25,195,125,.18);
+  color:var(--text); text-align:center; flex-wrap:wrap;
+}
+.detected-match.show { display:flex; }
+.detected-match-label {
+  font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace; color:var(--openai);
+}
+.detected-match-value { font-family:'Syne',sans-serif; font-size:17px; font-weight:700; }
+.detected-match-value .vs { color:var(--muted); font-size:14px; margin:0 8px; }
+
+.history-panel {
+  margin:0 auto 36px; background:var(--s1); border:1px solid var(--border);
+  border-radius:20px; padding:24px;
+}
+.history-panel[hidden] { display:none; }
+.panel-head {
+  display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:18px;
+}
+.panel-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; }
+.panel-sub { color:var(--muted); font-size:13px; line-height:1.5; margin-top:4px; }
+.history-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.history-card {
+  background:var(--s2); border:1px solid var(--border); border-radius:14px;
+  padding:16px; display:flex; flex-direction:column; gap:12px;
+}
+.history-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.history-match { font-family:'Syne',sans-serif; font-size:17px; font-weight:700; line-height:1.2; }
+.history-date {
+  font-size:11px; color:var(--muted); font-family:'JetBrains Mono',monospace;
+  white-space:nowrap;
+}
+.history-match .vs { color:var(--muted); font-size:13px; margin:0 6px; }
+.history-meta { font-size:12px; color:var(--dim); line-height:1.5; }
+.history-actions { display:flex; justify-content:flex-end; }
+
+#results { display:none; }
+#results.show { display:block; }
+
+.results-header {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:32px; padding-bottom:20px; border-bottom:1px solid var(--border);
+}
+.results-head-main { display:flex; flex-direction:column; gap:6px; }
+.results-kicker {
+  font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase;
+  font-family:'JetBrains Mono',monospace; color:var(--muted);
+}
+.match-title { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.5px; }
+.match-title .vs { color:var(--muted); font-weight:400; font-size:18px; margin:0 12px; }
+.results-meta { font-size:12px; color:var(--muted); font-family:'JetBrains Mono',monospace; }
+.results-actions { display:flex; align-items:center; gap:10px; }
+
+.ghost-btn {
+  padding:12px 16px; background:var(--s2); border:1px solid var(--border2);
+  border-radius:10px; color:var(--text); font-family:'Syne',sans-serif;
+  font-size:14px; font-weight:700; cursor:pointer; transition:all 0.2s;
+}
+.ghost-btn:hover { border-color:var(--openai-border); color:var(--openai); transform:translateY(-1px); }
+.ghost-btn.subtle { color:var(--muted); font-size:13px; font-weight:600; }
+.ghost-btn.subtle:hover { color:var(--text); }
+
+/* CONSENSUS */
+.consensus {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:18px; padding:28px; margin-bottom:32px;
+}
+.consensus-title {
+  font-family:'Syne',sans-serif; font-size:11px; font-weight:700;
+  letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-bottom:20px;
+}
+.consensus-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.con-item { background:var(--s2); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center; }
+.con-label { font-size:10px; font-weight:600; letter-spacing:2px; text-transform:uppercase; font-family:'JetBrains Mono',monospace; color:var(--muted); margin-bottom:10px; }
+.con-val { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; color:var(--text); margin-bottom:4px; }
+.con-sub { font-size:11px; color:var(--muted); }
+.con-badge { display:inline-block; margin-top:8px; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:600; font-family:'JetBrains Mono',monospace; letter-spacing:1px; }
+.agree { background:rgba(34,197,94,.12); color:var(--green); border:1px solid rgba(34,197,94,.25); }
+.disagree { background:rgba(239,68,68,.12); color:var(--red); border:1px solid rgba(239,68,68,.25); }
+.mixed { background:rgba(245,158,11,.12); color:var(--yellow); border:1px solid rgba(245,158,11,.25); }
+
+/* 3 COLUMNS */
+.compare-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-bottom:32px; }
+
+.ai-col {
+  border-radius:18px; overflow:hidden; border:1px solid var(--border);
+  display:flex; flex-direction:column;
+  opacity:0; transform:translateY(16px);
+  transition:opacity 0.5s ease, transform 0.5s ease;
+}
+.ai-col.appeared { opacity:1; transform:translateY(0); }
+.ai-col.claude { border-color:var(--claude-border); }
+.ai-col.openai { border-color:var(--openai-border); }
+.ai-col.groq   { border-color:var(--groq-border); }
+
+.ai-col-head {
+  padding:18px 20px; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.ai-col.claude .ai-col-head { background:var(--claude-bg); }
+.ai-col.openai .ai-col-head { background:var(--openai-bg); }
+.ai-col.groq   .ai-col-head { background:var(--groq-bg); }
+
+.ai-name { font-family:'Syne',sans-serif; font-weight:700; font-size:15px; }
+.ai-col.claude .ai-name { color:var(--claude); }
+.ai-col.openai .ai-name { color:var(--openai); }
+.ai-col.groq   .ai-name { color:var(--groq); }
+
+.ai-model-tag { font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--muted); padding:3px 8px; border-radius:4px; background:var(--bg); border:1px solid var(--border); }
+
+.ai-col-body { padding:20px; flex:1; background:var(--s1); }
+
+.skeleton-wrap { display:flex; flex-direction:column; gap:12px; }
+.skel { height:14px; background:linear-gradient(90deg,var(--s2) 25%,var(--s3) 50%,var(--s2) 75%); background-size:200% 100%; border-radius:6px; animation:shimmer 1.6s infinite; }
+@keyframes shimmer { to{background-position:-200% 0} }
+.skel.h24{height:24px} .skel.h48{height:48px} .skel.w60{width:60%} .skel.w80{width:80%}
+
+.metric-block { margin-bottom:20px; padding-bottom:20px; border-bottom:1px solid var(--border); }
+.metric-block:last-child { margin-bottom:0; padding-bottom:0; border-bottom:none; }
+.metric-label { font-size:10px; font-weight:600; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); font-family:'JetBrains Mono',monospace; margin-bottom:12px; }
+
+.htbar-row { margin-bottom:10px; }
+.htbar-top { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; }
+.htbar-name { color:var(--dim); }
+.htbar-val { font-family:'JetBrains Mono',monospace; font-weight:600; }
+.bar-track { height:7px; background:var(--s3); border-radius:4px; overflow:hidden; }
+.bar-fill { height:100%; border-radius:4px; transition:width 1.2s cubic-bezier(.4,0,.2,1); width:0; }
+.ai-col.claude .bar-fill { background:var(--claude); }
+.ai-col.openai .bar-fill { background:var(--openai); }
+.ai-col.groq   .bar-fill { background:var(--groq); }
+.ht-reco { margin-top:10px; font-size:12px; color:var(--dim); line-height:1.5; font-style:italic; }
+
+.score-pair { display:flex; gap:12px; margin-bottom:10px; align-items:center; }
+.score-box { flex:1; background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+.score-tag { font-size:9px; font-weight:600; letter-spacing:2px; text-transform:uppercase; font-family:'JetBrains Mono',monospace; color:var(--muted); margin-bottom:6px; }
+.score-num { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; line-height:1; }
+.ai-col.claude .score-num { color:var(--claude); }
+.ai-col.openai .score-num { color:var(--openai); }
+.ai-col.groq   .score-num { color:var(--groq); }
+.score-dash { font-family:'Syne',sans-serif; font-size:20px; color:var(--border2); }
+
+.conf-row { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+.conf-track { flex:1; height:4px; background:var(--s3); border-radius:2px; overflow:hidden; }
+.conf-fill { height:100%; border-radius:2px; transition:width 1.2s ease 0.3s; width:0; }
+.ai-col.claude .conf-fill { background:var(--claude); }
+.ai-col.openai .conf-fill { background:var(--openai); }
+.ai-col.groq   .conf-fill { background:var(--groq); }
+.conf-num { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--dim); }
+
+.ou-table { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.ou-cell { background:var(--s2); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
+.ou-line-name { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); margin-bottom:4px; }
+.ou-pct { font-family:'Syne',sans-serif; font-weight:700; font-size:18px; }
+.ou-pct.high { color:var(--green); }
+.ou-pct.mid  { color:var(--yellow); }
+.ou-pct.low  { color:var(--red); }
+.ou-best-row { grid-column:1/-1; background:transparent; border:1px dashed var(--border2); border-radius:8px; padding:8px; font-size:12px; color:var(--dim); }
+.ou-best-row strong { color:var(--text); }
+
+.analysis-text { font-size:13px; line-height:1.75; color:var(--dim); white-space:pre-wrap; word-break:break-word; }
+
+/* MODAL */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.75);
+  backdrop-filter:blur(8px); z-index:200;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity 0.25s;
+}
+.modal-overlay.show { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--s1); border:1px solid var(--border2);
+  border-radius:20px; padding:32px; width:100%; max-width:460px;
+  transform:translateY(12px) scale(0.98); transition:transform 0.25s;
+}
+.modal-overlay.show .modal { transform:translateY(0) scale(1); }
+.modal-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; margin-bottom:6px; }
+.modal-sub { font-size:13px; color:var(--muted); margin-bottom:24px; line-height:1.5; }
+.field-group { margin-bottom:14px; }
+.field-group label { display:block; font-size:11px; font-weight:600; letter-spacing:2px; text-transform:uppercase; font-family:'JetBrains Mono',monospace; color:var(--muted); margin-bottom:6px; }
+.field-group input { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:8px; padding:11px 14px; color:var(--text); font-family:'JetBrains Mono',monospace; font-size:13px; outline:none; transition:border-color 0.2s; }
+.field-group input:focus { border-color:var(--claude); }
+.modal-actions { display:flex; gap:10px; margin-top:20px; }
+.btn-save { flex:1; padding:12px; background:var(--claude); border:none; border-radius:8px; color:#0a0800; font-family:'Syne',sans-serif; font-weight:700; font-size:14px; cursor:pointer; transition:all 0.2s; }
+.btn-save:hover { background:#e8bc50; }
+.btn-cancel { padding:12px 20px; background:none; border:1px solid var(--border2); border-radius:8px; color:var(--muted); font-family:'Syne',sans-serif; font-weight:600; font-size:14px; cursor:pointer; transition:all 0.2s; }
+.btn-cancel:hover { color:var(--text); }
+
+@media(max-width:1100px) {
+  .compare-grid { grid-template-columns:1fr; }
+  .ai-col { opacity:1; transform:none; }
+  .consensus-grid { grid-template-columns:repeat(2,1fr); }
+  .history-list { grid-template-columns:1fr; }
+}
+@media(max-width:600px) {
+  main { padding:24px 16px; } header { padding:0 16px; }
+  .setup-headline { font-size:28px; }
+  .results-header { flex-direction:column; align-items:flex-start; gap:8px; }
+  .panel-head { flex-direction:column; align-items:flex-start; }
+  .results-actions { width:100%; }
+  .ghost-btn { width:100%; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wordmark">Foot<em>Analyzer</em></div>
+  <div class="header-right">
+    <div class="dot-status" id="badge-claude" onclick="openModal()"><span class="dot"></span> CLAUDE</div>
+    <div class="dot-status" id="badge-openai" onclick="openModal()"><span class="dot"></span> OPENAI</div>
+    <div class="dot-status" id="badge-groq" onclick="openModal()"><span class="dot"></span> GROQ</div>
+  </div>
+</header>
+
+<main>
+  <div class="setup" id="setup-section">
+    <div class="setup-headline">Dépose ton PDF.<br><span>3 IA analysent.</span></div>
+    <p class="setup-sub">Importe tes statistiques football. Claude, GPT-4o et Llama analysent en parallèle — compare les prédictions côte à côte.</p>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="pdf-input" accept=".pdf" multiple>
+      <span class="drop-icon">📋</span>
+      <div class="drop-title">Glisse ton PDF ici</div>
+      <div class="drop-sub">ou clique pour parcourir · <strong>PDF uniquement</strong></div>
+      <div class="pdf-row" id="pdf-row"></div>
+    </div>
+
+    <div id="main-alert"></div>
+    <div class="access-panel" id="access-panel" hidden>
+      <div class="access-label">Accès téléphone</div>
+      <div class="access-links" id="access-links"></div>
+    </div>
+    <div class="detected-match" id="detected-match"></div>
+
+    <button class="launch-btn" id="launch-btn" onclick="runAnalysis()" disabled>
+      <span id="btn-inner">⚡ Lancer l'analyse comparative</span>
+    </button>
+  </div>
+
+  <section class="history-panel" id="history-panel" hidden>
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">Historique des 3 dernières analyses</div>
+        <div class="panel-sub">Recharge un ancien comparatif partagé entre ordinateur et téléphone.</div>
+      </div>
+      <button class="ghost-btn subtle" onclick="clearHistory()">Effacer l’historique</button>
+    </div>
+    <div class="history-list" id="history-list"></div>
+  </section>
+
+  <div id="results">
+    <div class="results-header">
+      <div class="results-head-main">
+        <div class="results-kicker">Match détecté</div>
+        <div class="match-title" id="match-title">—</div>
+        <div class="results-meta" id="results-meta"></div>
+      </div>
+      <div class="results-actions">
+        <button class="ghost-btn" onclick="startNewAnalysis()">Nouvelle analyse</button>
+      </div>
+    </div>
+
+    <div class="consensus" id="consensus-row" style="display:none">
+      <div class="consensus-title">Consensus des 3 IA</div>
+      <div class="consensus-grid">
+        <div class="con-item">
+          <div class="con-label">Mi-Temps Dominante</div>
+          <div class="con-val" id="con-half">—</div>
+          <div class="con-sub" id="con-half-sub"></div>
+          <div id="con-half-badge"></div>
+        </div>
+        <div class="con-item">
+          <div class="con-label">Over/Under Recommandé</div>
+          <div class="con-val" id="con-ou">—</div>
+          <div class="con-sub" id="con-ou-sub"></div>
+          <div id="con-ou-badge"></div>
+        </div>
+        <div class="con-item">
+          <div class="con-label">Score HT Consensus</div>
+          <div class="con-val" id="con-ht">—</div>
+          <div class="con-sub" id="con-ht-sub"></div>
+          <div id="con-ht-badge"></div>
+        </div>
+        <div class="con-item">
+          <div class="con-label">Score FT Consensus</div>
+          <div class="con-val" id="con-ft">—</div>
+          <div class="con-sub" id="con-ft-sub"></div>
+          <div id="con-ft-badge"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="compare-grid" id="compare-grid">
+      <div class="ai-col claude" id="col-claude">
+        <div class="ai-col-head">
+          <span class="ai-name">Claude</span>
+          <span class="ai-model-tag" id="tag-claude">claude-opus-4-5</span>
+        </div>
+        <div class="ai-col-body" id="body-claude"><div class="skeleton-wrap"><div class="skel h24 w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel h48"></div><div class="skel w80"></div><div class="skel w60"></div><div class="skel"></div></div></div>
+      </div>
+      <div class="ai-col openai" id="col-openai">
+        <div class="ai-col-head">
+          <span class="ai-name">GPT-4o</span>
+          <span class="ai-model-tag" id="tag-openai">gpt-4o</span>
+        </div>
+        <div class="ai-col-body" id="body-openai"><div class="skeleton-wrap"><div class="skel h24 w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel h48"></div><div class="skel w80"></div><div class="skel w60"></div><div class="skel"></div></div></div>
+      </div>
+      <div class="ai-col groq" id="col-groq">
+        <div class="ai-col-head">
+          <span class="ai-name">Llama 3.3</span>
+          <span class="ai-model-tag" id="tag-groq">llama-3.3-70b</span>
+        </div>
+        <div class="ai-col-body" id="body-groq"><div class="skeleton-wrap"><div class="skel h24 w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel h48"></div><div class="skel w80"></div><div class="skel w60"></div><div class="skel"></div></div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- CONFIG MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-title">🔑 Clés API</div>
+    <div class="modal-sub">Sauvegardées dans ton navigateur puis envoyées uniquement à ton serveur local <code>node server.js</code>, qui relaie les requêtes vers les APIs.</div>
+    <div class="field-group">
+      <label>Claude (Anthropic)</label>
+      <input type="password" id="k-claude" placeholder="sk-ant-api03-..." autocomplete="off">
+    </div>
+    <div class="field-group">
+      <label>OpenAI</label>
+      <input type="password" id="k-openai" placeholder="sk-proj-..." autocomplete="off">
+    </div>
+    <div class="field-group">
+      <label>Groq</label>
+      <input type="password" id="k-groq" placeholder="gsk_..." autocomplete="off">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-save" onclick="saveKeys()">Sauvegarder</button>
+      <button class="btn-cancel" onclick="closeModal()">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const HISTORY_KEY = 'fa2_history_v1';
+const HISTORY_LIMIT = 3;
+
+let pdfFiles = [], pdfTexts = [], analysisResults = {}, providerErrors = {};
+let currentMatchInfo = emptyMatchInfo();
+let localApiReady = location.protocol !== 'file:';
+let historyEntries = [];
+let serverUrls = [];
+let alertTimer = null;
+let activeRunId = 0;
+
+// ── INIT ──
+window.onload = async () => {
+  loadKeys();
+  renderHistory();
+  renderAccessPanel([]);
+
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); handleFiles([...e.dataTransfer.files].filter(f=>f.type==='application/pdf')); });
+  document.getElementById('pdf-input').addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value=''; });
+
+  const k = getKeys();
+  if (!k.claude && !k.openai && !k.groq) openModal();
+  if (location.protocol === 'file:') showAlert('warn','Lance `node server.js` puis ouvre http://localhost:3000. Le mode file:// ne peut plus appeler les APIs.', 0);
+
+  await verifyLocalApi();
+  if (canUseLocalApi()) {
+    await loadServerInfo();
+    await loadHistory();
+  }
+  clearResultsView();
+  updateDetectedMatchPreview();
+  updateLaunchBtn();
+};
+
+// ── KEYS ──
+function getKeys() { return JSON.parse(localStorage.getItem('fa2_keys')||'{}'); }
+function saveKeys() {
+  const k = { claude:document.getElementById('k-claude').value.trim(), openai:document.getElementById('k-openai').value.trim(), groq:document.getElementById('k-groq').value.trim() };
+  localStorage.setItem('fa2_keys', JSON.stringify(k));
+  updateBadges(); closeModal();
+}
+function loadKeys() {
+  const k = getKeys();
+  if(k.claude) document.getElementById('k-claude').value = k.claude;
+  if(k.openai) document.getElementById('k-openai').value = k.openai;
+  if(k.groq)   document.getElementById('k-groq').value   = k.groq;
+  updateBadges();
+}
+function updateBadges() {
+  const k = getKeys();
+  ['claude','openai','groq'].forEach(p => document.getElementById('badge-'+p).classList.toggle('on', !!(k[p]&&k[p].length>8)));
+}
+
+// ── MODAL ──
+function openModal()  { document.getElementById('modal-overlay').classList.add('show'); }
+function closeModal() { document.getElementById('modal-overlay').classList.remove('show'); }
+function handleOverlayClick(e) { if(e.target===document.getElementById('modal-overlay')) closeModal(); }
+
+// ── PDF ──
+async function handleFiles(files) {
+  for(const f of files) {
+    if(pdfFiles.find(x=>x.name===f.name)) continue;
+    pdfFiles.push(f); renderPdfRow();
+    await extractText(f);
+  }
+  updateDetectedMatchPreview();
+  updateLaunchBtn();
+}
+
+async function extractText(file) {
+  const chipId = 'chip-' + file.name.replace(/[^a-z0-9]/gi,'');
+  const chip = document.getElementById(chipId);
+  if(chip) chip.classList.add('loading-chip');
+  try {
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    let text = `\n=== ${file.name} ===\n`;
+    for(let i=1; i<=Math.min(pdf.numPages,30); i++) {
+      const page = await pdf.getPage(i);
+      const c = await page.getTextContent();
+      text += pageTextToLines(c.items).join('\n') + '\n';
+    }
+    pdfTexts.push({name:file.name, text});
+    if(chip) { chip.classList.remove('loading-chip'); chip.classList.add('done'); }
+    updateDetectedMatchPreview();
+  } catch(e) { console.error(e); if(chip) chip.classList.remove('loading-chip'); }
+}
+
+function removePdf(name) {
+  pdfFiles = pdfFiles.filter(f=>f.name!==name);
+  pdfTexts = pdfTexts.filter(t=>t.name!==name);
+  renderPdfRow();
+  updateDetectedMatchPreview();
+  updateLaunchBtn();
+}
+
+function renderPdfRow() {
+  document.getElementById('pdf-row').innerHTML = pdfFiles.map(f => {
+    const id = 'chip-' + f.name.replace(/[^a-z0-9]/gi,'');
+    const safe = f.name.replace(/'/g,"\\'");
+    return `<div class="pdf-chip" id="${id}">📄 ${f.name.slice(0,28)}${f.name.length>28?'…':''}<button class="rm" onclick="removePdf('${safe}')">✕</button></div>`;
+  }).join('');
+}
+
+async function verifyLocalApi() {
+  if(location.protocol === 'file:') { localApiReady = false; return; }
+  try {
+    const r = await fetch('/api/health', {cache:'no-store'});
+    localApiReady = r.ok;
+    if(!r.ok) throw new Error('health');
+  } catch {
+    localApiReady = false;
+    showAlert('warn','Lance `node server.js` puis ouvre http://localhost:3000. Un serveur statique seul ne suffit pas.', 0);
+  }
+}
+
+async function loadServerInfo() {
+  try {
+    const r = await fetch('/api/server-info', {cache:'no-store'});
+    const d = await r.json().catch(() => null);
+    serverUrls = Array.isArray(d?.urls) ? d.urls : [];
+  } catch {
+    serverUrls = [];
+  }
+  renderAccessPanel(serverUrls);
+}
+
+function renderAccessPanel(urls) {
+  const panel = document.getElementById('access-panel');
+  const links = document.getElementById('access-links');
+  const mobileUrls = (urls || []).filter(url => !/localhost|127\.0\.0\.1/.test(url));
+
+  if(!mobileUrls.length) {
+    panel.hidden = true;
+    links.innerHTML = '';
+    return;
+  }
+
+  panel.hidden = false;
+  links.innerHTML = mobileUrls.map(url => `<a href="${escAttr(url)}" target="_blank" rel="noopener">${esc(url)}</a>`).join('');
+}
+
+function canUseLocalApi() { return location.protocol !== 'file:' && localApiReady; }
+function updateLaunchBtn() { document.getElementById('launch-btn').disabled = pdfFiles.length===0 || !canUseLocalApi(); }
+
+// ── ANALYSIS ──
+async function runAnalysis() {
+  if(!canUseLocalApi()) { showAlert('warn','Lance `node server.js` puis ouvre http://localhost:3000.', 0); return; }
+  const k = getKeys();
+  const providers = ['claude','openai','groq'].filter(p => k[p] && k[p].length > 8);
+  if(!providers.length) { showAlert('warn','⚠️ Aucune clé API. Configure-les en haut.'); openModal(); return; }
+  if(!pdfTexts.length && pdfFiles.length>0) { showAlert('warn','⏳ Extraction PDF en cours, patiente...'); return; }
+
+  const runId = ++activeRunId;
+  const combined = pdfTexts.map(p=>p.text).join('\n');
+  currentMatchInfo = detectMatch(combined, pdfFiles.map(f=>f.name));
+  providerErrors = {};
+  analysisResults = {};
+
+  updateMatchTitle(currentMatchInfo);
+  setResultsMeta(pdfFiles.map(f=>f.name), new Date().toISOString());
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+
+  ['claude','openai','groq'].forEach(p => {
+    document.getElementById('col-'+p).classList.remove('appeared');
+    document.getElementById('body-'+p).innerHTML = skeletonHTML();
+  });
+  document.getElementById('consensus-row').style.display='none';
+
+  const btn = document.getElementById('launch-btn');
+  btn.disabled = true;
+  document.getElementById('btn-inner').innerHTML = '<span class="spinner"></span> Analyse en cours...';
+
+  await Promise.allSettled(providers.map(p => callProvider(p, combined, currentMatchInfo, k[p], runId)));
+
+  if(runId !== activeRunId) return;
+  buildConsensus();
+  await saveCurrentAnalysis();
+  btn.disabled = false;
+  document.getElementById('btn-inner').textContent = '⚡ Relancer l’analyse';
+}
+
+function emptyMatchInfo() {
+  return { home:'Équipe Domicile', away:'Équipe Extérieur' };
+}
+
+function pageTextToLines(items) {
+  const rows = new Map();
+  const sorted = [...items].sort((a,b) => {
+    const ay = Math.round(a.transform?.[5] || 0);
+    const by = Math.round(b.transform?.[5] || 0);
+    if (Math.abs(by-ay) > 2) return by-ay;
+    return (a.transform?.[4] || 0) - (b.transform?.[4] || 0);
+  });
+
+  sorted.forEach(item => {
+    const str = String(item.str || '').trim();
+    if(!str) return;
+    const y = Math.round(item.transform?.[5] || 0);
+    const key = [...rows.keys()].find(v => Math.abs(v-y) <= 2) ?? y;
+    if(!rows.has(key)) rows.set(key, []);
+    rows.get(key).push(str);
+  });
+
+  return [...rows.entries()]
+    .sort((a,b) => b[0]-a[0])
+    .map(([,parts]) => parts.join(' ').replace(/\s+/g,' ').trim())
+    .filter(Boolean);
+}
+
+function detectMatch(text, fileNames=[]) {
+  const candidates = [
+    ...fileNames.map(extractMatchFromFilename).filter(Boolean),
+    ...extractMatchCandidates(text)
+  ].filter(Boolean);
+
+  if(!candidates.length) return emptyMatchInfo();
+
+  candidates.sort((a,b) => b.score-a.score);
+  const best = candidates[0];
+  return { home: best.home, away: best.away };
+}
+
+function extractMatchFromFilename(fileName) {
+  const raw = String(fileName || '').replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim();
+  return extractMatchCandidateFromText(raw, 90);
+}
+
+function extractMatchCandidates(text) {
+  const lines = String(text || '')
+    .split(/\n+/)
+    .map(line => line.replace(/[|•]+/g,' ').replace(/\s+/g,' ').trim())
+    .filter(Boolean)
+    .slice(0,180);
+
+  const candidates = [];
+
+  lines.forEach((line, index) => {
+    const weight = Math.max(0, 60 - index);
+    const candidate = extractMatchCandidateFromText(line, weight);
+    if(candidate) candidates.push(candidate);
+  });
+
+  const fallback = extractMatchCandidateFromText(String(text || '').slice(0,4000).replace(/\s+/g,' '), 10);
+  if(fallback) candidates.push(fallback);
+
+  return dedupeMatchCandidates(candidates);
+}
+
+function extractMatchCandidateFromText(text, bonus=0) {
+  const patterns = [
+    /([A-ZÀ-Ý][A-Za-zÀ-ÿ0-9&.'’\/\- ]{1,42}?)\s+(?:vs?\.?|contre|v)\s+([A-ZÀ-Ý][A-Za-zÀ-ÿ0-9&.'’\/\- ]{1,42})/i,
+    /([A-ZÀ-Ý][A-Za-zÀ-ÿ0-9&.'’\/\- ]{1,42}?)\s+[–—-]\s+([A-ZÀ-Ý][A-Za-zÀ-ÿ0-9&.'’\/\- ]{1,42})/i
+  ];
+
+  for(const pattern of patterns) {
+    const match = text.match(pattern);
+    if(!match) continue;
+
+    const home = cleanTeamName(match[1]);
+    const away = cleanTeamName(match[2]);
+    const totalScore = scoreTeamName(home) + scoreTeamName(away) + bonus;
+
+    if(totalScore > 30) return { home, away, score: totalScore };
+  }
+
+  return null;
+}
+
+function cleanTeamName(name) {
+  return String(name || '')
+    .replace(/^(match|game|fixture|home|away|team|teams|stats?|statistics)\s+/i, '')
+    .replace(/\b(ht|ft|mi-temps|full time|over|under|pronostic|prediction)\b/gi, '')
+    .replace(/[(){}\[\]<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[^\p{L}0-9]+|[^\p{L}0-9]+$/gu, '')
+    .trim()
+    .slice(0, 42);
+}
+
+function scoreTeamName(name) {
+  const clean = cleanTeamName(name);
+  if(!clean) return -100;
+
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  const letters = clean.replace(/[^A-Za-zÀ-ÿ]/g,'').length;
+  const singleLetters = tokens.filter(t => t.length === 1).length;
+
+  let score = letters;
+  if(tokens.length >= 2) score += 8;
+  if(tokens.length >= 3) score += 4;
+  if(singleLetters >= 2) score -= singleLetters * 6;
+  if(/\d/.test(clean)) score -= 10;
+  if(clean.length > 34) score -= 6;
+  if(/^(home|away|team|match|stats?)$/i.test(clean)) score -= 40;
+  return score;
+}
+
+function dedupeMatchCandidates(candidates) {
+  const bucket = new Map();
+  candidates.forEach(candidate => {
+    const key = `${canonicalTeamName(candidate.home)}::${canonicalTeamName(candidate.away)}`;
+    if(!key || key === '::') return;
+    const existing = bucket.get(key);
+    if(!existing || candidate.score > existing.score) bucket.set(key, candidate);
+  });
+  return [...bucket.values()];
+}
+
+function deriveBestMatchInfo(baseInfo = currentMatchInfo) {
+  const entries = Object.values(analysisResults);
+  const home = chooseBestTeamName([baseInfo.home, ...entries.map(d => d.match_home)]);
+  const away = chooseBestTeamName([baseInfo.away, ...entries.map(d => d.match_away)]);
+  return {
+    home: home || baseInfo.home || emptyMatchInfo().home,
+    away: away || baseInfo.away || emptyMatchInfo().away
+  };
+}
+
+function chooseBestTeamName(candidates) {
+  const scored = new Map();
+
+  candidates.filter(Boolean).forEach(name => {
+    const clean = cleanTeamName(name);
+    if(!clean) return;
+
+    const key = canonicalTeamName(clean);
+    const entry = scored.get(key) || { name: clean, score: 0, count: 0 };
+    entry.count += 1;
+    entry.score += Math.max(scoreTeamName(clean), 0) + 20;
+    if(clean.length > entry.name.length) entry.name = clean;
+    scored.set(key, entry);
+  });
+
+  const best = [...scored.values()].sort((a,b) => b.score-a.score || b.count-a.count)[0];
+  return best?.name || '';
+}
+
+function canonicalTeamName(name) {
+  return removeDiacritics(cleanTeamName(name).toLowerCase()).replace(/[^a-z0-9]/g,'');
+}
+
+function removeDiacritics(text) {
+  return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+
+function isConcreteMatchInfo(info) {
+  return !!info && canonicalTeamName(info.home) && canonicalTeamName(info.away) &&
+    canonicalTeamName(info.home) !== canonicalTeamName(emptyMatchInfo().home) &&
+    canonicalTeamName(info.away) !== canonicalTeamName(emptyMatchInfo().away);
+}
+
+function formatMatchHtml(matchInfo) {
+  return `${esc(matchInfo.home)} <span class="vs">VS</span> ${esc(matchInfo.away)}`;
+}
+
+function updateMatchTitle(matchInfo) {
+  document.getElementById('match-title').innerHTML = formatMatchHtml(matchInfo);
+}
+
+function updateDetectedMatchPreview() {
+  const wrap = document.getElementById('detected-match');
+  if(!pdfFiles.length) {
+    wrap.classList.remove('show');
+    wrap.innerHTML = '';
+    return;
+  }
+
+  const detected = detectMatch(pdfTexts.map(p => p.text).join('\n'), pdfFiles.map(f => f.name));
+  if(!isConcreteMatchInfo(currentMatchInfo) || !Object.keys(analysisResults).length) currentMatchInfo = detected;
+  const previewInfo = Object.keys(analysisResults).length && isConcreteMatchInfo(currentMatchInfo) ? currentMatchInfo : detected;
+
+  wrap.classList.add('show');
+  wrap.innerHTML = isConcreteMatchInfo(previewInfo)
+    ? `<span class="detected-match-label">Match</span><span class="detected-match-value">${formatMatchHtml(previewInfo)}</span>`
+    : `<span class="detected-match-label">Match</span><span class="detected-match-value">À confirmer après extraction</span>`;
+}
+
+function setResultsMeta(files, createdAt, isHistory=false) {
+  const parts = [];
+  if(files?.length) parts.push(files.join(', '));
+  if(createdAt) parts.push(formatDateTime(createdAt));
+  if(isHistory) parts.push('Historique');
+  document.getElementById('results-meta').textContent = parts.join(' • ');
+}
+
+function formatDateTime(value) {
+  try {
+    return new Intl.DateTimeFormat('fr-FR', { dateStyle:'medium', timeStyle:'short' }).format(new Date(value));
+  } catch {
+    return '';
+  }
+}
+
+function clearResultsView() {
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('consensus-row').style.display='none';
+  updateMatchTitle(emptyMatchInfo());
+  setResultsMeta([]);
+  ['claude','openai','groq'].forEach(p => {
+    document.getElementById('col-'+p).classList.remove('appeared');
+    document.getElementById('body-'+p).innerHTML = skeletonHTML();
+  });
+}
+
+function startNewAnalysis() {
+  activeRunId += 1;
+  pdfFiles = [];
+  pdfTexts = [];
+  analysisResults = {};
+  providerErrors = {};
+  currentMatchInfo = emptyMatchInfo();
+  document.getElementById('pdf-input').value = '';
+  document.getElementById('btn-inner').textContent = '⚡ Lancer l\'analyse comparative';
+  renderPdfRow();
+  updateDetectedMatchPreview();
+  clearResultsView();
+  updateLaunchBtn();
+  document.getElementById('setup-section').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// ── HISTORY ──
+async function loadHistory() {
+  try {
+    const r = await fetch('/api/history', {cache:'no-store'});
+    const d = await r.json().catch(() => null);
+    historyEntries = Array.isArray(d?.entries) ? d.entries : [];
+    if(!historyEntries.length) await migrateLegacyHistory();
+  } catch {
+    historyEntries = [];
+  }
+  renderHistory();
+}
+
+async function migrateLegacyHistory() {
+  try {
+    const legacy = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    if(!Array.isArray(legacy) || !legacy.length) return;
+
+    for(const entry of legacy.slice(0, HISTORY_LIMIT).reverse()) {
+      await persistHistoryEntry(entry);
+    }
+
+    localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    localStorage.removeItem(HISTORY_KEY);
+  }
+}
+
+async function persistHistoryEntry(entry) {
+  const r = await fetch('/api/history', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({entry})
+  });
+  const d = await r.json().catch(() => null);
+  if(!r.ok) throw new Error(d?.error || 'Impossible de sauvegarder l’historique.');
+  historyEntries = Array.isArray(d?.entries) ? d.entries : historyEntries;
+}
+
+async function saveCurrentAnalysis() {
+  if(!Object.keys(analysisResults).length && !Object.keys(providerErrors).length) return;
+
+  const entry = {
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`,
+    createdAt: new Date().toISOString(),
+    files: pdfFiles.map(f => f.name),
+    matchInfo: currentMatchInfo,
+    results: analysisResults,
+    errors: providerErrors
+  };
+
+  try {
+    await persistHistoryEntry(entry);
+  } catch (e) {
+    console.error(e);
+    showAlert('warn', e?.message || 'Impossible de sauvegarder l’historique.', 3000);
+  }
+  renderHistory();
+}
+
+function renderHistory() {
+  const panel = document.getElementById('history-panel');
+  const list = document.getElementById('history-list');
+  const entries = historyEntries;
+
+  if(!entries.length) {
+    panel.hidden = true;
+    list.innerHTML = '';
+    return;
+  }
+
+  panel.hidden = false;
+  list.innerHTML = entries.map(entry => {
+    const matchInfo = entry.matchInfo || emptyMatchInfo();
+    const providers = Object.keys(entry.results || {}).length;
+    const files = (entry.files || []).join(', ');
+    return `<article class="history-card">
+      <div class="history-top">
+        <div class="history-match">${formatMatchHtml(matchInfo)}</div>
+        <div class="history-date">${esc(formatDateTime(entry.createdAt))}</div>
+      </div>
+      <div class="history-meta">${esc(files || 'Sans nom de fichier')} • ${providers}/3 IA disponibles</div>
+      <div class="history-actions"><button class="ghost-btn subtle" onclick="openHistoryEntry('${entry.id}')">Ouvrir</button></div>
+    </article>`;
+  }).join('');
+}
+
+function openHistoryEntry(id) {
+  const entry = historyEntries.find(item => item.id === id);
+  if(!entry) return;
+
+  activeRunId += 1;
+  analysisResults = entry.results || {};
+  providerErrors = entry.errors || {};
+  currentMatchInfo = entry.matchInfo || emptyMatchInfo();
+  pdfFiles = [];
+  pdfTexts = [];
+  document.getElementById('pdf-input').value = '';
+  renderPdfRow();
+  updateDetectedMatchPreview();
+  updateLaunchBtn();
+  renderSnapshot(entry);
+  showAlert('warn','Historique chargé.', 2200);
+}
+
+function renderSnapshot(entry) {
+  updateMatchTitle(currentMatchInfo);
+  setResultsMeta(entry.files || [], entry.createdAt, true);
+  document.getElementById('results').classList.add('show');
+
+  ['claude','openai','groq'].forEach(provider => {
+    if(analysisResults[provider]) {
+      renderColumn(provider, analysisResults[provider], currentMatchInfo);
+      return;
+    }
+    if(providerErrors[provider]) {
+      renderColumnError(provider, providerErrors[provider]);
+      return;
+    }
+    renderColumnEmpty(provider, 'Aucune donnée sauvegardée pour cette IA.');
+  });
+
+  buildConsensus();
+  document.getElementById('btn-inner').textContent = '⚡ Lancer l\'analyse comparative';
+  document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+async function clearHistory() {
+  try {
+    await fetch('/api/history', {method:'DELETE'});
+  } catch {}
+  historyEntries = [];
+  localStorage.removeItem(HISTORY_KEY);
+  renderHistory();
+}
+
+// ── PROVIDERS ──
+async function callProvider(provider, pdfContext, matchInfo, apiKey, runId) {
+  const prompt = buildPrompt(pdfContext, matchInfo);
+  try {
+    let data = null;
+    if(provider==='claude') data = await callClaude(apiKey, prompt);
+    if(provider==='openai') data = await callOpenAI(apiKey, prompt);
+    if(provider==='groq')   data = await callGroq(apiKey, prompt);
+    if(runId !== activeRunId) return;
+
+    analysisResults[provider] = data;
+    delete providerErrors[provider];
+    currentMatchInfo = deriveBestMatchInfo(currentMatchInfo);
+    updateMatchTitle(currentMatchInfo);
+    updateDetectedMatchPreview();
+    rerenderResolvedColumns();
+  } catch(e) {
+    if(runId !== activeRunId) return;
+    console.error(provider, e);
+    providerErrors[provider] = e?.message || 'Erreur inconnue';
+    renderColumnError(provider, providerErrors[provider]);
+  }
+}
+
+function rerenderResolvedColumns() {
+  ['claude','openai','groq'].forEach(provider => {
+    if(analysisResults[provider]) renderColumn(provider, analysisResults[provider], currentMatchInfo);
+  });
+}
+
+function buildPrompt(pdfContext, matchInfo) {
+  return `Tu es un analyste football expert spécialisé en paris sportifs.
+
+MATCH: ${matchInfo.home} vs ${matchInfo.away}
+
+DONNÉES STATISTIQUES PDF:
+${pdfContext.slice(0,12000)}
+
+Analyse ces données en profondeur et génère des prédictions précises.
+
+RÉPONDS UNIQUEMENT EN JSON VALIDE, sans backticks, sans texte avant ou après:
+{"match_home":"<nom normalisé équipe domicile>","match_away":"<nom normalisé équipe extérieur>","ht_pct_1st":<int 0-100>,"ht_pct_2nd":<int 0-100>,"ht_reco":"<courte phrase>","o05":<int 0-100>,"o15":<int 0-100>,"o25":<int 0-100>,"o35":<int 0-100>,"ou_best":"<ex: Over 2.5 (68%)>","ht_home":<int>,"ht_away":<int>,"ht_conf":<int 0-100>,"ft_home":<int>,"ft_away":<int>,"ft_conf":<int 0-100>,"analysis":"<6 a 8 phrases maximum en francais, une seule chaine sans retour a la ligne ni guillemets internes>"}`;
+}
+
+async function callClaude(key, prompt) {
+  return callLocalProvider('/api/claude', key, prompt);
+}
+
+async function callOpenAI(key, prompt) {
+  return callLocalProvider('/api/openai', key, prompt);
+}
+
+async function callGroq(key, prompt) {
+  return callLocalProvider('/api/groq', key, prompt);
+}
+
+async function callLocalProvider(path, apiKey, prompt) {
+  const r = await fetch(path, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({apiKey, prompt})
+  });
+  const d = await r.json().catch(() => null);
+  if(!r.ok) throw new Error(d?.error || 'Le serveur local n’a pas renvoyé de réponse valide.');
+  if(!d?.data) throw new Error('Réponse JSON vide ou invalide.');
+  return d.data;
+}
+
+// ── RENDER ──
+function renderColumn(provider, d, matchInfo) {
+  const body = document.getElementById('body-'+provider);
+  const p1 = d.ht_pct_1st ?? 45, p2 = d.ht_pct_2nd ?? 55;
+  body.innerHTML = `
+    <div class="metric-block">
+      <div class="metric-label">Buts par Mi-temps</div>
+      <div class="htbar-row">
+        <div class="htbar-top"><span class="htbar-name">1ère MT</span><span class="htbar-val">${p1}%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bf1-${provider}"></div></div>
+      </div>
+      <div class="htbar-row">
+        <div class="htbar-top"><span class="htbar-name">2ème MT</span><span class="htbar-val">${p2}%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="bf2-${provider}"></div></div>
+      </div>
+      ${d.ht_reco?`<div class="ht-reco">"${esc(d.ht_reco)}"</div>`:''}
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Prédiction Scores</div>
+      <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;letter-spacing:1.5px;margin-bottom:8px;">MI-TEMPS (HT)</div>
+      <div class="score-pair">
+        <div class="score-box"><div class="score-tag">${esc(matchInfo.home.slice(0,12))}</div><div class="score-num">${d.ht_home??'?'}</div></div>
+        <div class="score-dash">—</div>
+        <div class="score-box"><div class="score-tag">${esc(matchInfo.away.slice(0,12))}</div><div class="score-num">${d.ht_away??'?'}</div></div>
+      </div>
+      <div class="conf-row" style="margin-bottom:18px"><span>Conf.</span><div class="conf-track"><div class="conf-fill" id="cf-ht-${provider}"></div></div><span class="conf-num">${d.ht_conf??'?'}%</span></div>
+      <div style="font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;letter-spacing:1.5px;margin-bottom:8px;">SCORE FINAL (FT)</div>
+      <div class="score-pair">
+        <div class="score-box"><div class="score-tag">${esc(matchInfo.home.slice(0,12))}</div><div class="score-num">${d.ft_home??'?'}</div></div>
+        <div class="score-dash">—</div>
+        <div class="score-box"><div class="score-tag">${esc(matchInfo.away.slice(0,12))}</div><div class="score-num">${d.ft_away??'?'}</div></div>
+      </div>
+      <div class="conf-row"><span>Conf.</span><div class="conf-track"><div class="conf-fill" id="cf-ft-${provider}"></div></div><span class="conf-num">${d.ft_conf??'?'}%</span></div>
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Over / Under</div>
+      <div class="ou-table">
+        <div class="ou-cell"><div class="ou-line-name">Over 0.5</div><div class="ou-pct ${ouCls(d.o05)}">${d.o05??'—'}%</div></div>
+        <div class="ou-cell"><div class="ou-line-name">Over 1.5</div><div class="ou-pct ${ouCls(d.o15)}">${d.o15??'—'}%</div></div>
+        <div class="ou-cell"><div class="ou-line-name">Over 2.5</div><div class="ou-pct ${ouCls(d.o25)}">${d.o25??'—'}%</div></div>
+        <div class="ou-cell"><div class="ou-line-name">Over 3.5</div><div class="ou-pct ${ouCls(d.o35)}">${d.o35??'—'}%</div></div>
+        ${d.ou_best?`<div class="ou-best-row">🎯 Recommandé: <strong>${esc(d.ou_best)}</strong></div>`:''}
+      </div>
+    </div>
+    <div class="metric-block">
+      <div class="metric-label">Analyse</div>
+      <div class="analysis-text">${esc(d.analysis||'')}</div>
+    </div>`;
+
+  setTimeout(() => {
+    const b1=document.getElementById('bf1-'+provider), b2=document.getElementById('bf2-'+provider);
+    if(b1) b1.style.width=p1+'%'; if(b2) b2.style.width=p2+'%';
+    const ch=document.getElementById('cf-ht-'+provider), cf=document.getElementById('cf-ft-'+provider);
+    if(ch) ch.style.width=(d.ht_conf??60)+'%'; if(cf) cf.style.width=(d.ft_conf??60)+'%';
+  }, 80);
+  setTimeout(() => document.getElementById('col-'+provider).classList.add('appeared'), 50);
+}
+
+function renderColumnError(provider, msg) {
+  document.getElementById('body-'+provider).innerHTML = `<div style="color:var(--red);font-size:13px;line-height:1.7">❌ Erreur API<br><span style="color:var(--muted);font-size:12px">${esc(msg)}</span><br><br><span style="color:var(--muted);font-size:12px">Vérifie la clé API et que l’app tourne via <strong>node server.js</strong>.</span></div>`;
+  document.getElementById('col-'+provider).classList.add('appeared');
+}
+
+function renderColumnEmpty(provider, msg) {
+  document.getElementById('body-'+provider).innerHTML = `<div style="color:var(--muted);font-size:13px;line-height:1.7">${esc(msg)}</div>`;
+  document.getElementById('col-'+provider).classList.add('appeared');
+}
+
+function skeletonHTML() {
+  return `<div class="skeleton-wrap"><div class="skel h24 w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel h48"></div><div class="skel w80"></div><div class="skel w60"></div><div class="skel"></div><div class="skel w80"></div></div>`;
+}
+
+// ── CONSENSUS ──
+function buildConsensus() {
+  const vals = Object.values(analysisResults);
+  if(!vals.length) { document.getElementById('consensus-row').style.display='none'; return; }
+
+  const ht2 = vals.filter(d=>(d.ht_pct_2nd??55)>(d.ht_pct_1st??45)).length;
+  setC('con-half', ht2>vals.length/2?'2ème MT':'1ère MT');
+  setC('con-half-sub', `${Math.max(ht2,vals.length-ht2)}/${vals.length} IA concordent`);
+  badge('con-half-badge', ht2===0||ht2===vals.length?'agree':'mixed', ht2===0||ht2===vals.length?'UNANIME':'PARTAGÉ');
+
+  const ouBets = vals.map(d=>d.ou_best).filter(Boolean);
+  const ouF={}; ouBets.forEach(b=>{const k=b.split('(')[0].trim();ouF[k]=(ouF[k]||0)+1;});
+  const bestOU=Object.keys(ouF).sort((a,b)=>ouF[b]-ouF[a])[0]||'—';
+  const ouN=ouF[bestOU]||0;
+  setC('con-ou', bestOU);
+  setC('con-ou-sub', `${ouN}/${vals.length} IA recommandent`);
+  badge('con-ou-badge', ouN===vals.length?'agree':ouN>1?'mixed':'disagree', ouN===vals.length?'UNANIME':ouN>1?'MAJORITÉ':'DIVERGENT');
+
+  const htS=vals.map(d=>`${d.ht_home??'?'}-${d.ht_away??'?'}`);
+  const htF={}; htS.forEach(s=>htF[s]=(htF[s]||0)+1);
+  const bHT=Object.keys(htF).sort((a,b)=>htF[b]-htF[a])[0]||'—'; const htN=htF[bHT]||0;
+  setC('con-ht', bHT);
+  setC('con-ht-sub', htN===vals.length?'Unanime !':`${htN}/${vals.length} IA`);
+  badge('con-ht-badge', htN===vals.length?'agree':htN>1?'mixed':'disagree', htN===vals.length?'UNANIME':htN>1?'SIMILAIRE':'DIVERGENT');
+
+  const ftS=vals.map(d=>`${d.ft_home??'?'}-${d.ft_away??'?'}`);
+  const ftF={}; ftS.forEach(s=>ftF[s]=(ftF[s]||0)+1);
+  const bFT=Object.keys(ftF).sort((a,b)=>ftF[b]-ftF[a])[0]||'—'; const ftN=ftF[bFT]||0;
+  setC('con-ft', bFT);
+  setC('con-ft-sub', ftN===vals.length?'Unanime !':`${ftN}/${vals.length} IA`);
+  badge('con-ft-badge', ftN===vals.length?'agree':ftN>1?'mixed':'disagree', ftN===vals.length?'UNANIME':ftN>1?'SIMILAIRE':'DIVERGENT');
+
+  document.getElementById('consensus-row').style.display='block';
+}
+
+function setC(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function badge(id,cls,label){const e=document.getElementById(id);if(e)e.innerHTML=`<span class="con-badge ${cls}">${label}</span>`;}
+function ouCls(v){if(!v)return'';return v>=65?'high':v>=45?'mid':'low';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function escAttr(s){return esc(s).replace(/'/g,'&#39;');}
+function showAlert(type,msg,timeout=5000){
+  const e=document.getElementById('main-alert');
+  if(alertTimer) clearTimeout(alertTimer);
+  e.className='alert '+type;
+  e.textContent=msg;
+  if(timeout>0) alertTimer=setTimeout(()=>{e.className='alert'; alertTimer=null;},timeout);
+}
+</script>
+</body>
+</html>

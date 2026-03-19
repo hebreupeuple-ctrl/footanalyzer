@@ -1,0 +1,12 @@
+{
+  "name": "footanalyzer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "FootAnalyzer web service for Render",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
